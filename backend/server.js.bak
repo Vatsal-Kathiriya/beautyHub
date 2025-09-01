@@ -1,0 +1,75 @@
+const express = require('express');
+const bodyParser = require('body-parser');
+const cors = require('cors'); // Import CORS
+const { MongoClient } = require('mongodb');
+
+const app = express();
+const PORT = 3001; // Change this if needed
+
+// MongoDB connection URL and database name
+const url = 'mongodb://localhost:27017';
+const dbName = 'spa-relax';
+
+// Middleware
+app.use(cors({
+    origin: 'http://localhost:3000', // Allow requests from React app
+}));
+app.use(bodyParser.json());
+
+// Sample services data
+const services = [
+    { id: 1, service_name: "Stone Spa" },
+    { id: 2, service_name: "Body Therapy" },
+    { id: 3, service_name: "Facials" },
+    { id: 4, service_name: "Massage" },
+    { id: 5, service_name: "Basic" },
+    { id: 6, service_name: "Standard" },
+    { id: 7, service_name: "Premium" },
+];
+
+// MongoDB connection
+let db;
+let client;
+
+async function connectToDatabase() {
+  try {
+    client = new MongoClient(url, { useUnifiedTopology: true });
+    await client.connect();
+    console.log("Connected to MongoDB");
+    db = client.db(dbName);
+  } catch (err) {
+    console.error("Failed to connect to MongoDB", err);
+    process.exit(1);
+  }
+}
+
+// Endpoint to fetch services
+app.get('/get_services', (req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.status(200).send(JSON.stringify(services, null, 2));
+});
+
+// Endpoint to save appointment
+app.post('/save_appointment', async (req, res) => {
+    const { name, email, service, datetime } = req.body;
+    if (!name || !email || !service || !datetime) {
+        return res.status(400).json({ status: 'error', message: 'Missing required fields.' });
+    }
+    
+    try {
+        // Save appointment to MongoDB
+        const collection = db.collection('appointments');
+        await collection.insertOne({ name, email, service, datetime });
+        res.json({ status: 'success', message: 'Appointment booked successfully!' });
+    } catch (err) {
+        console.error("Failed to save appointment", err);
+        res.status(500).json({ status: 'error', message: 'Failed to book appointment.' });
+    }
+});
+
+// Connect to MongoDB and start the server
+connectToDatabase().then(() => {
+  app.listen(PORT, () => {
+    console.log(`Server is running on http://localhost:${PORT}`);
+  });
+});
